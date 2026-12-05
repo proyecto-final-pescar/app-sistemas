@@ -317,15 +317,6 @@ function MiVeterinaria() {
     setModalEdicion({ tipo: "profesional", indice, valores: profesional });
   };
 
-  const alternarServicioProfesional = (servicioId) => {
-    const actuales = modalEdicion.valores.serviciosIds || [];
-    actualizarModal(
-      "serviciosIds",
-      actuales.includes(servicioId)
-        ? actuales.filter((id) => id !== servicioId)
-        : [...actuales, servicioId],
-    );
-  };
 
   const actualizarModal = (campo, valor) => {
     setModalEdicion((actual) => ({

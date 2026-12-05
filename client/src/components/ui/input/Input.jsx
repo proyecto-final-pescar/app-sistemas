@@ -9,7 +9,6 @@ function Input({
   error,
   value,
   onChange,
-  nombre,
   readOnly,
   disabled,
 }) {
