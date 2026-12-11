@@ -436,3 +436,11 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename);
   END LOOP;
 END $$;
+
+CREATE OR REPLACE VIEW vw_rating_veterinaria AS
+SELECT
+  veterinaria_id,
+  ROUND(AVG(valor)::numeric, 1) AS rating,
+  COUNT(*) AS cantidad_resenias
+FROM resena
+GROUP BY veterinaria_id;
