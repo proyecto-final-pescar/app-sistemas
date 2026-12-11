@@ -17,6 +17,16 @@ const ESTADO_TURNO_CANCELADO = 'CAN';
 
 const REGEX_SOLO_LETRAS = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/
 const LARGO_MAXIMO_NOMBRE = 100
+
+// Validación de email. El largo se acota antes de evaluar la regex y la regex
+// no tiene cuantificadores anidados ni ambiguos, para evitar ReDoS (SEC-013).
+const LARGO_MAXIMO_EMAIL = 254
+const REGEX_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/
+
+const esEmailValido = (valor) =>
+  typeof valor === 'string' &&
+  valor.length <= LARGO_MAXIMO_EMAIL &&
+  REGEX_EMAIL.test(valor)
  
 // Devuelve { valor } si es válido o { error } con el mensaje para el usuario.
 const validarNombrePropio = (valor, etiqueta, minimo) => {
@@ -265,7 +275,7 @@ export const actualizarPerfilPropio = async (req, res) => {
  
     if (email !== undefined) {
       const emailLimpio = email.toLowerCase().trim()
-      if (!/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/.test(emailLimpio)) {
+      if (!esEmailValido(emailLimpio)) {
         validaciones.push('El formato del email no es válido.')
       } else {
         const emailOcupado = await prisma.usuario.findFirst({
@@ -397,7 +407,7 @@ export const crearUsuarioAdmin = async (req, res) => {
             validaciones.push('El nombre debe tener al menos 3 caracteres y contener solo letras.');
         }
 
-        if (!/^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/.test(String(email).trim())) {
+        if (!esEmailValido(String(email).trim())) {
             validaciones.push('El formato del email no es válido.');
         }
 
