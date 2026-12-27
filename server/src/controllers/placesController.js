@@ -15,7 +15,7 @@ export const autocomplete = async (req, res) => {
     const apiKey = process.env.GOOGLE_MAPS_API_KEY;
     if (!apiKey) {
       console.error('GOOGLE_MAPS_API_KEY no está configurada en el servidor');
-      return res.status(500).json({ message: 'Error de configuración del servidor' });
+      return res.status(503).json({ message: 'El servicio de direcciones no está disponible temporalmente' });
     }
 
     const url = `${GOOGLE_PLACES_BASE_URL}/autocomplete/json?input=${encodeURIComponent(input)}&key=${apiKey}&language=es&components=country:ar`;
@@ -25,13 +25,13 @@ export const autocomplete = async (req, res) => {
 
     if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
       console.error('Error de Google Places (autocomplete):', data.status, data.error_message);
-      return res.status(502).json({ message: 'Error al consultar Google Places', detalle: data.status });
+      return res.status(502).json({ message: 'No se pudieron obtener sugerencias de direcciones' });
     }
 
     return res.status(200).json({ predictions: data.predictions || [] });
   } catch (error) {
     console.error('Error en GET /api/places/autocomplete:', error);
-    return res.status(500).json({ message: 'Error interno del servidor' });
+    return res.status(502).json({ message: 'No se pudieron obtener sugerencias de direcciones' });
   }
 };
 
@@ -48,7 +48,7 @@ export const details = async (req, res) => {
     const apiKey = process.env.GOOGLE_MAPS_API_KEY;
     if (!apiKey) {
       console.error('GOOGLE_MAPS_API_KEY no está configurada en el servidor');
-      return res.status(500).json({ message: 'Error de configuración del servidor' });
+      return res.status(503).json({ message: 'El servicio de direcciones no está disponible temporalmente' });
     }
 
      const url = `${GOOGLE_PLACES_BASE_URL}/details/json?place_id=${encodeURIComponent(place_id)}&key=${apiKey}&language=es&fields=geometry,formatted_address,address_component`;    
@@ -57,12 +57,12 @@ export const details = async (req, res) => {
 
     if (data.status !== 'OK') {
       console.error('Error de Google Places (details):', data.status, data.error_message);
-      return res.status(502).json({ message: 'Error al consultar Google Places', detalle: data.status });
+      return res.status(502).json({ message: 'No se pudo obtener la dirección seleccionada' });
     }
 
     return res.status(200).json({ result: data.result });
   } catch (error) {
     console.error('Error en GET /api/places/details:', error);
-    return res.status(500).json({ message: 'Error interno del servidor' });
+    return res.status(502).json({ message: 'No se pudo obtener la dirección seleccionada' });
   }
 };

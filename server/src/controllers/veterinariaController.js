@@ -6,6 +6,7 @@ import {
   resolverCategoriaServicioId,
   resolverDiaSemanaId
 } from '../utils/catalogos.js';
+import { distanciaEnMetros, limitesDeBusqueda } from '../utils/geografia.js';
 
 // Paginación de /mia/pacientes
 const PACIENTES_LIMITE_DEFAULT = 12;
@@ -668,30 +669,51 @@ export const buscarVeterinarias = async (req, res) => {
       return res.status(400).json({ message: 'El radio máximo permitido es 50000 metros (50km)' });
     }
 
-    const veterinarias = await prisma.$queryRaw`
-      SELECT
-        veterinaria_id,
-        nombre,
-        direccion,
-        telefono,
-        email,
-        latitud,
-        longitud,
-        urgencias,
-        ST_Distance(
-          ST_MakePoint(longitud::float, latitud::float)::geography,
-          ST_MakePoint(${lng}, ${lat})::geography
-        ) AS distancia_metros
-      FROM veterinaria
-      WHERE
-        estado_veterinaria_id = 'ACT'
-        AND ST_DWithin(
-          ST_MakePoint(longitud::float, latitud::float)::geography,
-          ST_MakePoint(${lng}, ${lat})::geography,
-          ${radio}
-        )
-      ORDER BY distancia_metros ASC
-    `;
+    // La base de datos no declara ni migra PostGIS. La versión anterior
+    // dependía de ST_DWithin/ST_Distance y fallaba con 500 cuando la extensión
+    // no estaba disponible. Se acota primero por un rectángulo y la distancia
+    // exacta se calcula en la aplicación con Haversine.
+    const limites = limitesDeBusqueda(lat, lng, radio);
+    const filtroLongitud =
+      limites.longitudMinima < -180 || limites.longitudMaxima > 180
+        ? {
+            OR: [
+              { longitud: { gte: limites.longitudMinima < -180 ? limites.longitudMinima + 360 : limites.longitudMinima } },
+              { longitud: { lte: limites.longitudMaxima > 180 ? limites.longitudMaxima - 360 : limites.longitudMaxima } },
+            ],
+          }
+        : { longitud: { gte: limites.longitudMinima, lte: limites.longitudMaxima } };
+
+    const candidatas = await prisma.veterinaria.findMany({
+      where: {
+        estado_veterinaria_id: 'ACT',
+        latitud: { gte: limites.latitudMinima, lte: limites.latitudMaxima },
+        ...filtroLongitud,
+      },
+      select: {
+        veterinaria_id: true,
+        nombre: true,
+        direccion: true,
+        telefono: true,
+        email: true,
+        latitud: true,
+        longitud: true,
+        urgencias: true,
+      },
+    });
+
+    const veterinarias = candidatas
+      .map((veterinaria) => ({
+        ...veterinaria,
+        distancia_metros: distanciaEnMetros(
+          lat,
+          lng,
+          Number(veterinaria.latitud),
+          Number(veterinaria.longitud),
+        ),
+      }))
+      .filter((veterinaria) => veterinaria.distancia_metros <= radio)
+      .sort((a, b) => a.distancia_metros - b.distancia_metros);
 
     // Datos extra para las tarjetas: horarios (para calcular abierto/cerrado),
     // categorías de servicio (para las etiquetas) y especialidades. Tres
@@ -834,7 +856,7 @@ export const buscarVeterinarias = async (req, res) => {
     //return res.status(200).json({ success: true, data: veterinarias });
   } catch (error) {
     console.error('Error en GET /veterinarias/buscar:', error);
-    return res.status(500).json({ message: 'Error interno del servidor' });
+    return res.status(503).json({ message: 'El servicio de búsqueda no está disponible temporalmente' });
   }
 };
 
