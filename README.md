@@ -160,7 +160,7 @@ Una vez que ambos estén corriendo, abrí tu navegador en:
 http://localhost:5173
 ```
 
-> ⚠️ El backend corre por defecto en el puerto `5000`. Si se necesitá cambiar, modificar la variable `PORT` en el archivo `.env` del servidor.
+> ⚠️ El backend corre por defecto en el puerto `3000`. Si se necesitá cambiar, modificar la variable `PORT` en el archivo `.env` del servidor y `VITE_API_URL` en el frontend.
 
 
 ## ⚙️ Variables de entorno
@@ -189,8 +189,8 @@ CLOUDINARY_CLOUD_NAME= # Nombre de tu cuenta en Cloudinary
 CLOUDINARY_API_KEY=    # API key de Cloudinary
 CLOUDINARY_API_SECRET= # API secret de Cloudinary
 
-# Google Maps
-GOOGLE_MAPS_API_KEY=   # API key de Google Maps (solo para uso en el servidor)
+# Google Places (solo backend)
+GOOGLE_MAPS_API_KEY=   # Habilitar Places API; restringir por IP/servicio, nunca exponerla al cliente
 
 # Anthropic (Bot IA)
 ANTHROPIC_API_KEY=     # API key de Anthropic para el bot de salud animal
@@ -201,24 +201,30 @@ EMAIL_PASSWORD=        # Contraseña de aplicación de Gmail (no la contraseña 
 EMAIL_FROM=            # Nombre y dirección que aparece como remitente. Ejemplo: MyPet <noreply@mypet.com>
 
 # Servidor
-PORT=                  # Puerto donde corre el servidor. Ejemplo: 5000
-FRONTEND_URL=          # URL del frontend. En local: http://localhost:5173
+PORT=                  # Puerto donde corre el servidor. Ejemplo: 3000
+CLIENT_URL=            # Orígenes CORS separados por coma. En local: http://localhost:5173
 ```
 
 ### Client — `/client/.env`
 
 ```bash
 # URL del backend
-VITE_API_URL=              # URL de tu backend. En local: http://localhost:5000
+VITE_API_URL=              # URL de tu backend, incluido /api. En local: http://localhost:3000/api
 
 # Google Maps (clave pública para el frontend)
-VITE_GOOGLE_MAPS_API_KEY=  # API key de Google Maps para mostrar el mapa en el navegador
+VITE_GOOGLE_MAPS_API_KEY=  # Habilitar Maps JavaScript API y restringir por HTTP referrer
 
 # MercadoPago (clave pública para el frontend)
 VITE_MP_PUBLIC_KEY=        # Public key de MercadoPago para el checkout en el navegador
 ```
 
 > ⚠️ **Importante:** Nunca subas el archivo `.env` al repositorio. Ya está incluido en el `.gitignore`. Las variables que empiezan con `VITE_` son las únicas que puede leer el frontend — cualquier variable sin ese prefijo es invisible para React.
+
+### Integraciones externas en Local y Testing
+
+- Usar dos claves de Google separadas: `GOOGLE_MAPS_API_KEY` solo en el servidor para Places API, y `VITE_GOOGLE_MAPS_API_KEY` solo para Maps JavaScript API en el navegador. Restringir la primera por IP o identidad de servicio y la segunda por los HTTP referrers exactos de Local y Testing; limitar cada clave a la API que necesita.
+- Configurar `CLIENT_URL` en el backend con todos los orígenes autorizados, separados por coma y sin rutas. Debe incluir el dominio HTTPS real de Testing; no se debe abrir CORS a cualquier origen.
+- Mantener `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` exclusivamente en el backend. Verificar que la cuenta permita subidas del entorno y configurar alertas/cuotas en Google Cloud y Cloudinary.
 
 
 ## 📁 Estructura de carpetas

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { Component, useState, useEffect, useRef, useCallback } from "react";
 import { APIProvider, Map, AdvancedMarker, useMap } from "@vis.gl/react-google-maps";
 import { useNavigate } from "react-router-dom";
 import Sidebar from "../../../components/layout/Sidebar";
@@ -66,6 +66,26 @@ const getPosition = (vet) => ({
   lng: vet.coordenadas.coordinates[0],
 });
 
+// Un fallo al cargar el script de Google Maps no debe desmontar el listado.
+class MapErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error) {
+    console.error("No se pudo renderizar Google Maps:", error);
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
 const IconSearch = () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>);
 const IconPin = () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>);
 const IconAlert = () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>);
@@ -92,6 +112,9 @@ const Emergencias = () => {
   const [miUbicacion, setMiUbicacion]       = useState(BUENOS_AIRES);
   const [geoAceptada, setGeoAceptada]       = useState(false);
   const [mapKey, setMapKey]                 = useState(0);
+  const [mapaNoDisponible, setMapaNoDisponible] = useState(
+    !import.meta.env.VITE_GOOGLE_MAPS_API_KEY
+  );
   const [veterinarias, setVeterinarias]     = useState([]);
   const [vetSeleccionada, setVetSeleccionada] = useState(null);
   const [vetDestacada, setVetDestacada]     = useState(null);
@@ -310,7 +333,24 @@ const Emergencias = () => {
         <main className={styles.vetMapArea}>
           
           <div className={styles.vetMapBackground}>
-            <APIProvider apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}>
+            {mapaNoDisponible ? (
+              <div className={styles.mapaNoDisponible} role="status">
+                <p>El mapa no está disponible en este momento.</p>
+                <p>Podés seguir buscando y usando el listado de veterinarias.</p>
+              </div>
+            ) : (
+            <MapErrorBoundary
+              fallback={
+                <div className={styles.mapaNoDisponible} role="status">
+                  <p>El mapa no está disponible en este momento.</p>
+                  <p>Podés seguir buscando y usando el listado de veterinarias.</p>
+                </div>
+              }
+            >
+            <APIProvider
+              apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}
+              onError={() => setMapaNoDisponible(true)}
+            >
               <Map
                 id="mapa-emergencias"
                 key={mapKey}
@@ -381,6 +421,8 @@ const Emergencias = () => {
                 <IconLocate />
               </button>
             </APIProvider>
+            </MapErrorBoundary>
+            )}
             
             {sinResultados && (
               <div className={styles.sinResultados}>
