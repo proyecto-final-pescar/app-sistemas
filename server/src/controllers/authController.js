@@ -126,7 +126,10 @@ export const register = async (req, res) => {
     try {
       await sendVerificationEmail(usuario.email, tokenVerificacion, usuario.nombre)
     } catch (mailError) {
-      console.error('Error al enviar el email de verificación:', mailError)
+      console.error('Error al enviar el email de verificación:', {
+        usuarioId: usuario.usuario_id,
+        error: mailError.message
+      })
     }
 
     return res.status(201).json({
@@ -339,6 +342,11 @@ export const forgotPassword = async (req, res) => {
 
     const tokenHash = hashToken(tokenPlano)
 
+    const tokenAnterior = {
+      reset_password_token: usuario.usuario_password.reset_password_token,
+      reset_password_expires: usuario.usuario_password.reset_password_expires
+    }
+
     await prisma.usuario_password.update({
       where: { usuario_id: usuario.usuario_id },
       data: {
@@ -348,7 +356,25 @@ export const forgotPassword = async (req, res) => {
     })
 
     const { subject, html } = armarEmailResetPassword(tokenPlano)
-    await enviarEmail({ to: usuario.email, subject, html })
+
+    try {
+      await enviarEmail({ to: usuario.email, subject, html })
+    } catch (mailError) {
+      console.error('Error al enviar el email de recuperación:', {
+        usuarioId: usuario.usuario_id,
+        error: mailError.message
+      })
+
+      await prisma.usuario_password.update({
+        where: { usuario_id: usuario.usuario_id },
+        data: tokenAnterior
+      }).catch((rollbackError) => {
+        console.error('Error al revertir token de recuperación:', {
+          usuarioId: usuario.usuario_id,
+          error: rollbackError.message
+        })
+      })
+    }
 
     return res.status(200).json(mensajeGenerico)
   } catch (error) {
